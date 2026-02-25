@@ -1,0 +1,702 @@
+{
+  "info": {
+    "name": "Marketplace B2B — RFQ Platform v0",
+    "description": "Colección completa para probar la API REST del marketplace B2B industrial.\n\n**Variables de colección:**\n- `baseUrl`: http://localhost:8080\n- `tenantBuyer` / `tenantSupplier`: IDs de empresa\n- `roleBuyer` / `roleSupplier`: roles mock\n- `rfqId` / `quoteId`: se setean automáticamente al crear recursos\n\n**Flujo recomendado:**\n1. Health Check\n2. Listar empresas y templates\n3. Crear RFQ (como buyer)\n4. Publicar RFQ\n5. Cotizar (como supplier)\n6. Ver comparación (como buyer)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",         "value": "http://localhost:8080", "type": "string" },
+    { "key": "tenantBuyer",     "value": "buyer-1",               "type": "string" },
+    { "key": "tenantSupplier",  "value": "sup-1",                 "type": "string" },
+    { "key": "roleBuyer",       "value": "buyer_user",            "type": "string" },
+    { "key": "roleSupplier",    "value": "supplier_user",         "type": "string" },
+    { "key": "seedRfqId",       "value": "rfq-seed-1",            "type": "string" },
+    { "key": "seedQuoteId",     "value": "quote-seed-1",          "type": "string" },
+    { "key": "rfqId",           "value": "",                      "type": "string" },
+    { "key": "quoteId",         "value": "",                      "type": "string" }
+  ],
+  "item": [
+
+    {
+      "name": "1 — Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/health" },
+            "description": "No requiere headers de autenticación."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('body ok', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "2 — Companies",
+      "item": [
+        {
+          "name": "Listar todas las empresas",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/companies" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar solo buyers",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies?type=buyer",
+              "query": [{ "key": "type", "value": "buyer" }]
+            },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Listar solo suppliers",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies?type=supplier",
+              "query": [{ "key": "type", "value": "supplier" }]
+            },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Error — sin headers auth",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/companies" },
+            "description": "Debe retornar 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "3 — Templates",
+      "item": [
+        {
+          "name": "Listar templates",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/templates" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const tpls = pm.response.json();",
+                  "pm.test('tiene templates', () => pm.expect(tpls.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener template pipe_pead_thermofusion",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/templates/pipe_pead_thermofusion" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const tpl = pm.response.json();",
+                  "pm.test('categoryKey correcto', () => pm.expect(tpl.categoryKey).to.eql('pipe_pead_thermofusion'));",
+                  "pm.test('tiene attributes', () => pm.expect(tpl.attributes.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — template no existe",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/templates/categoria_inexistente" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "4 — RFQs (Buyer)",
+      "item": [
+        {
+          "name": "Listar RFQs del buyer",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('incluye seed RFQ', () => {",
+                  "  const rfqs = pm.response.json();",
+                  "  pm.expect(rfqs.some(r => r.id === 'rfq-seed-1')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver RFQ seed",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{seedRfqId}}" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Crear RFQ (draft)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tubería PEAD Proyecto Atacama Norte\",\n  \"categoryKey\": \"pipe_pead_thermofusion\",\n  \"invitedSupplierCompanyIds\": [\"sup-1\", \"sup-2\"],\n  \"items\": [\n    {\n      \"lineNumber\": 1,\n      \"quantity\": 300,\n      \"unit\": \"m\",\n      \"spec\": {\n        \"material\": \"PE100\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      }\n    },\n    {\n      \"lineNumber\": 2,\n      \"quantity\": 50,\n      \"unit\": \"m\",\n      \"spec\": {\n        \"material\": \"PE100RC\",\n        \"diameter_mm\": 63,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      }\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Crea una RFQ en estado draft. Guarda el ID en la variable `rfqId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const rfq = pm.response.json();",
+                  "pm.test('status es draft', () => pm.expect(rfq.status).to.eql('draft'));",
+                  "pm.test('tiene 2 items', () => pm.expect(rfq.items.length).to.eql(2));",
+                  "pm.collectionVariables.set('rfqId', rfq.id);",
+                  "console.log('rfqId guardado:', rfq.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver RFQ recién creado",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{rfqId}}" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Publicar RFQ",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{rfqId}}/publish" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ],
+            "description": "Pasa el RFQ de draft → published."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const rfq = pm.response.json();",
+                  "pm.test('status es published', () => pm.expect(rfq.status).to.eql('published'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar RFQ",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{rfqId}}/close" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ],
+            "description": "Pasa el RFQ de published → closed. Ejecutar DESPUÉS de publicar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const rfq = pm.response.json();",
+                  "pm.test('status es closed', () => pm.expect(rfq.status).to.eql('closed'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — supplier no existe",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"RFQ con proveedor inválido\",\n  \"categoryKey\": \"pipe_pead_thermofusion\",\n  \"invitedSupplierCompanyIds\": [\"sup-inexistente\"],\n  \"items\": [\n    {\n      \"lineNumber\": 1,\n      \"quantity\": 100,\n      \"unit\": \"m\",\n      \"spec\": {\n        \"material\": \"PE100\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      }\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — spec inválida (enum incorrecto)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"RFQ con spec inválida\",\n  \"categoryKey\": \"pipe_pead_thermofusion\",\n  \"invitedSupplierCompanyIds\": [\"sup-1\"],\n  \"items\": [\n    {\n      \"lineNumber\": 1,\n      \"quantity\": 100,\n      \"unit\": \"m\",\n      \"spec\": {\n        \"material\": \"PE999_INVALIDO\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      }\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — supplier intenta crear RFQ",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Esto no debería funcionar\",\n  \"categoryKey\": \"pipe_pead_thermofusion\",\n  \"invitedSupplierCompanyIds\": [],\n  \"items\": []\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error — publicar RFQ sin ítems",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"RFQ sin items\",\n  \"categoryKey\": \"pipe_pead_thermofusion\",\n  \"invitedSupplierCompanyIds\": [\"sup-1\"],\n  \"items\": []\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Crea el RFQ vacío, luego intentar publicarlo fallará con 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const rfq = pm.response.json();",
+                  "pm.collectionVariables.set('emptyRfqId', rfq.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "5 — Quotes (Supplier)",
+      "item": [
+        {
+          "name": "Ver RFQs invitadas (como supplier)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" }
+            ],
+            "description": "El supplier solo ve RFQs publicadas donde fue invitado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const rfqs = pm.response.json();",
+                  "pm.test('todas son published', () => {",
+                  "  rfqs.forEach(r => pm.expect(r.status).to.eql('published'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver cotizaciones del seed RFQ (buyer)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{seedRfqId}}/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ],
+            "description": "El buyer ve todas las cotizaciones de su RFQ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const quotes = pm.response.json();",
+                  "pm.test('tiene la quote seed', () => {",
+                  "  pm.expect(quotes.some(q => q.id === 'quote-seed-1')).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cotizar sobre seed RFQ (sup-1)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/{{rfqId}}/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"rfqItemId\": \"REEMPLAZAR_CON_ID_DE_ITEM\",\n      \"confirmedSpec\": {\n        \"material\": \"PE100\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      },\n      \"unitPrice\": 12500,\n      \"currency\": \"CLP\",\n      \"leadTimeDays\": 10\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "⚠️ Reemplaza `rfqItemId` con el ID del ítem del RFQ creado en el paso 'Crear RFQ'. El rfqId se toma de la variable de colección."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const quote = pm.response.json();",
+                  "pm.test('status submitted', () => pm.expect(quote.status).to.eql('submitted'));",
+                  "pm.collectionVariables.set('quoteId', quote.id);",
+                  "console.log('quoteId guardado:', quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cotizar sobre seed RFQ (rfq-seed-1)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "sup-2" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"rfqItemId\": \"rfqitem-seed-1\",\n      \"confirmedSpec\": {\n        \"material\": \"PE100\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"11\",\n        \"pressure_pn\": \"PN16\",\n        \"standard\": \"ISO 4427\"\n      },\n      \"unitPrice\": 11000,\n      \"currency\": \"CLP\",\n      \"leadTimeDays\": 5\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "sup-2 no está invitado al rfq-seed-1 (solo sup-1 lo está). Debe retornar 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 403 (no invitado)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cotizar sobre seed RFQ (rfq-seed-1 como sup-1)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"rfqItemId\": \"rfqitem-seed-1\",\n      \"confirmedSpec\": {\n        \"material\": \"PE100\",\n        \"diameter_mm\": 110,\n        \"sdr\": \"13.6\",\n        \"pressure_pn\": \"PN12.5\",\n        \"standard\": \"ISO 4427\"\n      },\n      \"unitPrice\": 10800,\n      \"currency\": \"CLP\",\n      \"leadTimeDays\": 14\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "sup-1 cotiza sobre la RFQ seed. La spec tiene SDR=13.6 diferente al requerido (SDR=11), lo que el frontend marcará como 'Spec modificada'."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const quote = pm.response.json();",
+                  "pm.collectionVariables.set('quoteId', quote.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver quote por ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/quotes/{{quoteId}}" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const quote = pm.response.json();",
+                  "pm.test('tiene items', () => pm.expect(quote.items.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver quote seed",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/quotes/{{seedQuoteId}}" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" }
+            ]
+          }
+        },
+        {
+          "name": "Error — buyer intenta cotizar",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" },
+              { "key": "Content-Type",         "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"items\": [] }",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "6 — Seed data (referencia rápida)",
+      "item": [
+        {
+          "name": "RFQ seed completo",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Quotes del RFQ seed (buyer)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantBuyer}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleBuyer}}" }
+            ]
+          }
+        },
+        {
+          "name": "Quotes del RFQ seed (supplier sup-1)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/rfqs/rfq-seed-1/quotes" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" }
+            ],
+            "description": "El supplier solo ve su propia cotización."
+          }
+        },
+        {
+          "name": "Quote seed directo",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/v1/quotes/quote-seed-1" },
+            "header": [
+              { "key": "X-Tenant-Company-Id", "value": "{{tenantSupplier}}" },
+              { "key": "X-Mock-User-Role",     "value": "{{roleSupplier}}" }
+            ]
+          }
+        }
+      ]
+    }
+
+  ]
+}
